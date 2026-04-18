@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NexusMap — 关系图谱</title>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --cyan: #5be6ff;
+  --purple: #a78bfa;
+  --green: #4ade80;
+  --bg: #020810;
+  --surface: rgba(255,255,255,0.04);
+  --surface2: rgba(255,255,255,0.06);
+  --border: rgba(91,230,255,0.15);
+  --border2: rgba(255,255,255,0.07);
+  --text: #e0f0ff;
+  --muted: rgba(224,240,255,0.45);
+  --muted2: rgba(224,240,255,0.25);
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'SF Pro Display', 'PingFang SC', 'Helvetica Neue', sans-serif;
+  overflow: hidden;
+  width: 100vw; height: 100vh;
+}
+
+#bg-canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+/* ── Screens ── */
+.screen {
+  position: fixed; inset: 0; z-index: 10;
+  transition: opacity 0.4s, transform 0.4s;
+}
+.screen.hidden { opacity: 0; pointer-events: none; transform: scale(0.985); }
+
+/* ── Scrollable inner ── */
+.screen-scroll {
+  width: 100%; height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.08) transparent;
+}
+
+/* ════════════════════════════════════════
+   HOME SCREEN
+════════════════════════════════════════ */
+#screen-home .screen-scroll {
+  padding: 60px 40px 80px;
+  gap: 48px;
+}
+
+.home-hero {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding-top: 20px;
+}
+
+.logo-large {
+  font-size: 52px;
+  font-weight: 800;
+  letter-spacing: 6px;
+  text-transform: uppercase;
+  background: linear-gradient(135deg, var(--cyan) 0%, var(--purple) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  filter: drop-shadow(0 0 28px rgba(91,230,255,0.35));
+  line-height: 1;
+}
+
+.logo-sub {
+  font-size: 11px;
+  letter-spacing: 4px;
+  color: var(--muted2);
+  text-transform: uppercase;
+  margin-top: -10px;
+}
+
+.tagline {
+  font-size: 15px;
+  color: var(--muted);
+  line-height: 1.8;
+  max-width: 380px;
+}
+
+.btn-new {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 36px;
+  border-radius: 12px;
+  border: 1px solid rgba(91,230,255,0.4);
+  background: linear-gradient(135deg, rgba(91,230,255,0.1), rgba(167,139,250,0.1));
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: all 0.25s;
+  margin-top: 4px;
+}
+
+.btn-new:hover {
+  border-color: rgba(91,230,255,0.65);
+  box-shadow: 0 0 28px rgba(91,230,255,0.13);
+  transform: translateY(-1px);
+}
+
+/* Project library */
+.library-section { width: 100%; max-width: 860px; }
+
+.library-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.library-title {
+  font-size: 12px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted2);
+}
+
+.library-count {
+  font-size: 12px;
+  color: var(--muted2);
+}
+
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.project-card {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 14px;
+  padding: 18px 20px;
+  cursor: pointer;
+  transition: all 0.22s;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  position: relative;
+  overflow: hidden;
+}
+
+.project-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(91,230,255,0.2), transparent);
+  opacity: 0;
+  transition: opacity 0.22s;
+}
+
+.project-card:hover {
+  border-color: var(--border);
+  background: rgba(91,230,255,0.04);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+}
+
+.project-card:hover::before { opacity: 1; }
+
+.pc-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.4;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.pc-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pc-badge {
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(91,230,255,0.08);
+  border: 1px solid rgba(91,230,255,0.15);
+  color: rgba(91,230,255,0.7);
+}
+
+.pc-date {
+  font-size: 11px;
+  color: var(--muted2);
+}
+
+.pc-stats {
+  display: flex;
+  gap: 12px;
+  margin-top: 2px;
+}
+
+.pc-stat { font-size: 11px; color: var(--muted); }
+.pc-stat span { color: var(--text); font-weight: 500; }
+
+.pc-delete {
+  position: absolute;
+  top: 10px; right: 12px;
+  background: none;
+  border: none;
+  color: rgba(224,240,255,0.15);
+  font-size: 14px;
+  cursor: pointer;
+  transition: color 0.2s;
+  line-height: 1;
+  padding: 2px 4px;
+}
+
+.pc-delete:hover { color: rgba(255,100,100,0.6); }
+
+.empty-library {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--muted2);
+  font-size: 13px;
+  border: 1px dashed rgba(255,255,255,0.06);
+  border-radius: 14px;
+}
+
+/* API key status */
+.api-status-bar {
+  position: fixed;
+  top: 16px; right: 22px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.api-status-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  transition: all 0.3s;
+}
+
+.api-status-dot.ok { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.api-status-dot.no { background: rgba(255,255,255,0.2); }
+
+.api-status-text {
+  font-size: 11px;
+  color: var(--muted2);
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.api-status-text:hover { color: var(--text); }
+
+/* ════════════════════════════════════════
+   MODAL (API Key)
+════════════════════════════════════════ */
+.modal-overlay {
+  position: fixed; inset: 0;
+  z-index: 200;
+  background: rgba(2,8,16,0.8);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+
+.modal-overlay.open { opacity: 1; pointer-events: all; }
+
+.modal-card {
+  background: rgba(5, 14, 32, 0.96);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 36px 40px;
+  width: 480px;
+  max-width: calc(100vw - 40px);
+  box-shadow: 0 0 60px rgba(91,230,255,0.07), 0 24px 60px rgba(0,0,0,0.5);
+}
+
+.modal-title {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.modal-sub {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin-bottom: 24px;
+}
+
+.modal-sub a { color: var(--cyan); text-decoration: none; }
+
+.modal-input {
+  width: 100%;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 16px;
+  color: var(--text);
+  font-size: 13px;
+  font-family: 'SF Mono', 'Menlo', monospace;
+  outline: none;
+  letter-spacing: 0.5px;
+  transition: border-color 0.2s;
+}
+
+.modal-input::placeholder { color: var(--muted2); font-family: inherit; }
+.modal-input:focus { border-color: rgba(91,230,255,0.4); }
+
+.modal-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+  justify-content: flex-end;
+}
+
+.btn-modal-cancel {
+  padding: 10px 20px;
+  border-radius: 8px;
+  border: 1px solid var(--border2);
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-modal-cancel:hover { color: var(--text); border-color: var(--border); }
+
+.btn-modal-save {
+  padding: 10px 24px;
+  border-radius: 8px;
+  border: 1px solid rgba(91,230,255,0.4);
+  background: rgba(91,230,255,0.1);
+  color: var(--cyan);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-modal-save:hover { background: rgba(91,230,255,0.18); }
+
+/* ════════════════════════════════════════
+   INPUT SCREEN
+════════════════════════════════════════ */
+#screen-input {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.input-card {
+  background: rgba(5, 14, 32, 0.88);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 40px 44px;
+  width: 100%;
+  max-width: 600px;
+  margin: 20px;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 0 80px rgba(91,230,255,0.04), 0 20px 60px rgba(0,0,0,0.4);
+}
+
+.input-title { font-size: 21px; font-weight: 700; margin-bottom: 6px; }
+.input-sub { font-size: 13px; color: var(--muted); margin-bottom: 24px; line-height: 1.6; }
+
+.nl-input {
+  width: 100%;
+  min-height: 100px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.7;
+  resize: none;
+  outline: none;
+  font-family: inherit;
+  transition: border-color 0.2s;
+}
+
+.nl-input::placeholder { color: var(--muted2); }
+.nl-input:focus { border-color: rgba(91,230,255,0.4); }
+
+.quick-prompts {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.qp-chip {
+  padding: 5px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--border2);
+  background: var(--surface);
+  font-size: 11px;
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.qp-chip:hover { border-color: var(--border); color: var(--cyan); }
+
+.input-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 18px;
+}
+
+.input-hint { font-size: 11px; color: var(--muted2); }
+
+.btn-go {
+  padding: 11px 28px;
+  border-radius: 9px;
+  border: 1px solid rgba(91,230,255,0.45);
+  background: linear-gradient(135deg, rgba(91,230,255,0.12), rgba(167,139,250,0.08));
+  color: var(--cyan);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-go:hover { background: linear-gradient(135deg, rgba(91,230,255,0.2), rgba(167,139,250,0.14)); box-shadow: 0 0 18px rgba(91,230,255,0.12); }
+
+.btn-back {
+  position: fixed;
+  top: 22px; left: 24px;
+  z-index: 100;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  transition: color 0.2s;
+}
+
+.btn-back:hover { color: var(--text); }
+
+/* ════════════════════════════════════════
+   PROCESSING SCREEN
+════════════════════════════════════════ */
+#screen-processing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.proc-card {
+  background: rgba(5, 14, 32, 0.9);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 44px 50px;
+  width: 480px;
+  text-align: center;
+  backdrop-filter: blur(20px);
+}
+
+.proc-orb {
+  width: 68px; height: 68px;
+  margin: 0 auto 26px;
+  position: relative;
+}
+
+.proc-ring {
+  position: absolute; inset: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: var(--cyan);
+  animation: spin 1.1s linear infinite;
+}
+
+.proc-ring2 {
+  position: absolute; inset: 9px;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+  border-top-color: var(--purple);
+  animation: spin 1.7s linear infinite reverse;
+}
+
+.proc-core {
+  position: absolute; inset: 20px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(91,230,255,0.25), rgba(167,139,250,0.1));
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse { 0%,100% { transform: scale(0.85); opacity: 0.5; } 50% { transform: scale(1.1); opacity: 1; } }
+
+.proc-status { font-size: 14px; color: var(--cyan); letter-spacing: 1px; margin-bottom: 14px; min-height: 20px; }
+
+.proc-kws {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  justify-content: center;
+  min-height: 28px;
+  margin-bottom: 16px;
+}
+
+.proc-kw {
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(91,230,255,0.35);
+  background: rgba(91,230,255,0.07);
+  color: var(--cyan);
+  opacity: 0;
+  transform: scale(0.8);
+  transition: all 0.3s;
+}
+
+.proc-kw.show { opacity: 1; transform: scale(1); }
+
+.proc-log {
+  font-size: 11px;
+  color: var(--muted);
+  font-family: 'SF Mono', 'Menlo', monospace;
+  text-align: left;
+  min-height: 90px;
+  line-height: 2.1;
+}
+
+.proc-line { opacity: 0; transform: translateY(3px); transition: all 0.25s; }
+.proc-line.show { opacity: 1; transform: none; }
+
+.proc-error {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: rgba(255,80,80,0.07);
+  border: 1px solid rgba(255,80,80,0.2);
+  color: rgba(255,150,150,0.8);
+  font-size: 12px;
+  line-height: 1.6;
+  display: none;
+}
+
+/* ════════════════════════════════════════
+   GRAPH SCREEN
+════════════════════════════════════════ */
+#screen-graph { z-index: 5; }
+
+#graph-svg { width: 100vw; height: 100vh; display: block; }
+
+.graph-topbar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 20px;
+  background: linear-gradient(180deg, rgba(2,8,16,0.95) 0%, transparent 100%);
+}
+
+.logo-small {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  background: linear-gradient(135deg, var(--cyan), var(--purple));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.tb-div { width: 1px; height: 18px; background: var(--border2); flex-shrink: 0; }
+
+.view-switcher {
+  display: flex;
+  gap: 2px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border2);
+  border-radius: 7px;
+  padding: 3px;
+}
+
+.view-btn {
+  padding: 5px 12px;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.18s;
+  white-space: nowrap;
+}
+
+.view-btn:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+.view-btn.active { background: rgba(91,230,255,0.1); color: var(--cyan); }
+
+.graph-title {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 220px;
+}
+
+.tb-spacer { flex: 1; }
+
+.btn-save-status {
+  font-size: 11px;
+  color: var(--green);
+  opacity: 0;
+  transition: opacity 0.3s;
+  white-space: nowrap;
+}
+
+.btn-save-status.show { opacity: 1; }
+
+.btn-topbar {
+  padding: 6px 14px;
+  border-radius: 7px;
+  border: 1px solid var(--border2);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.18s;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.btn-topbar:hover { border-color: var(--border); color: var(--text); }
+
+.graph-bottombar {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 20px 14px;
+  background: linear-gradient(0deg, rgba(2,8,16,0.88) 0%, transparent 100%);
+}
+
+.stats { display: flex; gap: 16px; align-items: center; }
+.stat { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted2); }
+.stat-dot { width: 6px; height: 6px; border-radius: 50%; }
+.stat-dot.person { background: var(--cyan); box-shadow: 0 0 5px var(--cyan); }
+.stat-dot.company { background: var(--purple); box-shadow: 0 0 5px var(--purple); }
+.stat-dot.dim { background: rgba(224,240,255,0.2); }
+.graph-hint { font-size: 11px; color: rgba(224,240,255,0.2); }
+
+/* ── Sidebar ── */
+.sidebar {
+  position: fixed;
+  top: 0; right: 0;
+  width: 310px;
+  height: 100vh;
+  z-index: 60;
+  background: rgba(3, 10, 24, 0.96);
+  border-left: 1px solid var(--border2);
+  backdrop-filter: blur(20px);
+  transform: translateX(100%);
+  transition: transform 0.32s cubic-bezier(0.4,0,0.2,1);
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar.open { transform: translateX(0); }
+
+.sb-hdr {
+  padding: 52px 20px 16px;
+  border-bottom: 1px solid var(--border2);
+  flex-shrink: 0;
+}
+
+.sb-close {
+  position: absolute;
+  top: 52px; right: 16px;
+  background: none; border: none;
+  color: var(--muted2); font-size: 16px;
+  cursor: pointer; transition: color 0.2s;
+}
+.sb-close:hover { color: var(--text); }
+
+.sb-icon {
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 12px;
+  position: relative;
+  font-size: 18px; font-weight: 700;
+}
+.sb-icon::after {
+  content: '';
+  position: absolute; inset: -3px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  opacity: 0.2;
+}
+.sb-icon.person { background: rgba(91,230,255,0.1); color: var(--cyan); }
+.sb-icon.company { background: rgba(167,139,250,0.1); color: var(--purple); }
+
+.sb-name { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+
+.sb-badge {
+  display: inline-block; font-size: 10px;
+  letter-spacing: 1.5px; text-transform: uppercase;
+  padding: 2px 7px; border-radius: 8px; margin-bottom: 6px;
+}
+.sb-badge.person { background: rgba(91,230,255,0.09); color: var(--cyan); }
+.sb-badge.company { background: rgba(167,139,250,0.09); color: var(--purple); }
+
+.sb-role { font-size: 12px; color: var(--muted); }
+
+.sb-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.07) transparent;
+}
+
+.sb-sec { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted2); margin: 16px 0 8px; }
+.sb-sec:first-child { margin-top: 0; }
+
+.sb-desc { font-size: 12px; color: var(--muted); line-height: 1.7; }
+.sb-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.sb-tag { font-size: 10px; padding: 2px 8px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border2); color: var(--muted); }
+
+.rel-list { display: flex; flex-direction: column; gap: 6px; }
+
+.rel-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid rgba(255,255,255,0.04);
+  cursor: pointer;
+  transition: all 0.18s;
+}
+
+.rel-item:hover { border-color: var(--border); background: rgba(91,230,255,0.03); }
+
+.rel-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.rel-dot.person { background: var(--cyan); box-shadow: 0 0 4px var(--cyan); }
+.rel-dot.company { background: var(--purple); box-shadow: 0 0 4px var(--purple); }
+.rel-dot.dim { background: rgba(160,180,210,0.3); }
+
+.rel-info { flex: 1; min-width: 0; }
+.rel-name { font-size: 12px; color: var(--text); font-weight: 500; }
+.rel-label { font-size: 10px; color: var(--muted); margin-top: 1px; }
+
+.btn-light {
+  font-size: 10px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(91,230,255,0.25);
+  background: rgba(91,230,255,0.05);
+  color: var(--cyan);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.18s;
+  flex-shrink: 0;
+}
+.btn-light:hover { border-color: rgba(91,230,255,0.5); background: rgba(91,230,255,0.1); }
+.already-badge { font-size: 10px; color: var(--muted2); flex-shrink: 0; }
+
+.sb-footer {
+  padding: 14px 20px 18px;
+  border-top: 1px solid var(--border2);
+  flex-shrink: 0;
+}
+
+.btn-expand-all {
+  width: 100%; padding: 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(91,230,255,0.3);
+  background: linear-gradient(135deg, rgba(91,230,255,0.08), rgba(167,139,250,0.05));
+  color: var(--cyan);
+  font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: all 0.2s;
+}
+.btn-expand-all:hover { background: linear-gradient(135deg, rgba(91,230,255,0.14), rgba(167,139,250,0.1)); }
+
+/* Tooltip */
+.node-tt {
+  position: fixed; z-index: 80; pointer-events: none;
+  background: rgba(3,12,28,0.93);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 12px;
+  font-size: 12px; color: var(--muted);
+  backdrop-filter: blur(12px);
+  opacity: 0; transition: opacity 0.12s;
+  white-space: nowrap;
+}
+.node-tt.show { opacity: 1; }
+.node-tt strong { color: var(--text); display: block; font-size: 12px; margin-bottom: 1px; }
+
+/* Scan line */
+#scan-line {
+  position: fixed; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(91,230,255,0.35), transparent);
+  z-index: 5; pointer-events: none;
+  animation: scan 3.5s linear infinite;
+  opacity: 0;
+}
+@keyframes scan { 0%{top:0;opacity:0} 5%{opacity:1} 95%{opacity:1} 100%{top:100vh;opacity:0} }
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+<div id="scan-line"></div>
+
+<!-- ════ API Key Modal ════ -->
+<div class="modal-overlay" id="modal-apikey">
+  <div class="modal-card">
+    <div class="modal-title">连接 Claude API</div>
+    <div class="modal-sub">
+      输入你的 Anthropic API Key，用于驱动图谱生成。<br>
+      Key 仅保存在本地，不会上传到任何服务器。<br>
+      <a href="https://console.anthropic.com/" target="_blank">获取 API Key →</a>
+    </div>
+    <input class="modal-input" id="apikey-input" type="password" placeholder="sk-ant-api03-..." autocomplete="off">
+    <div class="modal-actions">
+      <button class="btn-modal-cancel" id="btn-apikey-cancel">取消</button>
+      <button class="btn-modal-save" id="btn-apikey-save">保存并使用</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════ API Status ════ -->
+<div class="api-status-bar" id="api-status-bar">
+  <div class="api-status-dot" id="api-dot"></div>
+  <span class="api-status-text" id="api-status-text" onclick="openApiModal()">设置 API Key</span>
+</div>
+
+<!-- ════ HOME SCREEN ════ -->
+<div class="screen" id="screen-home">
+  <div class="screen-scroll">
+    <div class="home-hero">
+      <div>
+        <div class="logo-large">NexusMap</div>
+        <div class="logo-sub">Identity Intelligence</div>
+      </div>
+      <p class="tagline">构建属于你的关系图谱。<br>探索人与人、公司之间的每一条隐秘连线。</p>
+      <button class="btn-new" id="btn-start">＋ 新建关系图谱</button>
+    </div>
+
+    <div class="library-section">
+      <div class="library-header">
+        <span class="library-title">项目库</span>
+        <span class="library-count" id="lib-count">0 个项目</span>
+      </div>
+      <div class="project-grid" id="project-grid">
+        <div class="empty-library">暂无项目<br><span style="font-size:11px;margin-top:6px;display:block">新建一个图谱开始探索</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ INPUT SCREEN ════ -->
+<div class="screen hidden" id="screen-input">
+  <button class="btn-back" id="btn-back-input">← 返回</button>
+  <div class="input-card">
+    <div class="input-title">描述你想探索的关系</div>
+    <div class="input-sub">输入一个人名、公司名，或者自然语言描述。<br>Claude 会帮你构建真实的关系图谱。</div>
+    <textarea class="nl-input" id="nl-input" placeholder="例如：字节跳动创始人张一鸣，以及他背后的投资人和联合创始人…"></textarea>
+    <div class="quick-prompts">
+      <span class="qp-chip" data-q="字节跳动 张一鸣 梁汝波 今日头条核心团队与投资人">字节跳动核心网络</span>
+      <span class="qp-chip" data-q="红杉中国合伙人和他们投资的AI公司">红杉中国投资图谱</span>
+      <span class="qp-chip" data-q="阿里巴巴前高管创业公司关系网络">阿里系创业者</span>
+      <span class="qp-chip" data-q="OpenAI创始团队与背后的投资人关系">OpenAI关系网络</span>
+    </div>
+    <div class="input-actions">
+      <span class="input-hint">⌘ + Enter 开始构建</span>
+      <button class="btn-go" id="btn-generate">开始构建 →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════ PROCESSING SCREEN ════ -->
+<div class="screen hidden" id="screen-processing">
+  <div class="proc-card">
+    <div class="proc-orb">
+      <div class="proc-ring"></div>
+      <div class="proc-ring2"></div>
+      <div class="proc-core"></div>
+    </div>
+    <div class="proc-status" id="proc-status">正在解析…</div>
+    <div class="proc-kws" id="proc-kws"></div>
+    <div class="proc-log" id="proc-log"></div>
+    <div class="proc-error" id="proc-error"></div>
+  </div>
+</div>
+
+<!-- ════ GRAPH SCREEN ════ -->
+<div class="screen hidden" id="screen-graph">
+  <svg id="graph-svg"></svg>
+
+  <div class="graph-topbar">
+    <div class="logo-small" onclick="showHome()">NEXUSMAP</div>
+    <div class="tb-div"></div>
+    <div class="view-switcher">
+      <button class="view-btn active" data-view="all">综合</button>
+      <button class="view-btn" data-view="person">人物</button>
+      <button class="view-btn" data-view="company">公司</button>
+    </div>
+    <div class="tb-div"></div>
+    <div class="graph-title" id="graph-title"></div>
+    <div class="tb-spacer"></div>
+    <span class="btn-save-status" id="save-status">已保存 ✓</span>
+    <button class="btn-topbar" onclick="showHome()">← 返回项目库</button>
+  </div>
+
+  <div class="graph-bottombar">
+    <div class="stats">
+      <div class="stat"><div class="stat-dot person"></div><span id="cnt-p">0 人物</span></div>
+      <div class="stat"><div class="stat-dot company"></div><span id="cnt-c">0 公司</span></div>
+      <div class="stat"><div class="stat-dot dim"></div><span id="cnt-u">0 待探索</span></div>
+    </div>
+    <div class="graph-hint">点击节点查看详情 · 点击灰色节点"点亮" · 滚轮缩放</div>
+  </div>
+</div>
+
+<!-- ════ SIDEBAR ════ -->
+<div class="sidebar" id="sidebar">
+  <div class="sb-hdr">
+    <button class="sb-close" onclick="closeSidebar()">✕</button>
+    <div class="sb-icon" id="sb-icon"><span id="sb-icon-char"></span></div>
+    <div class="sb-name" id="sb-name"></div>
+    <div class="sb-badge" id="sb-badge"></div>
+    <div class="sb-role" id="sb-role"></div>
+  </div>
+  <div class="sb-body">
+    <div class="sb-sec">简介</div>
+    <div class="sb-desc" id="sb-desc"></div>
+    <div class="sb-sec">标签</div>
+    <div class="sb-tags" id="sb-tags"></div>
+    <div class="sb-sec">关联节点</div>
+    <div class="rel-list" id="sb-rels"></div>
+  </div>
+  <div class="sb-footer">
+    <button class="btn-expand-all" id="btn-expand-all">展开全部关联 →</button>
+  </div>
+</div>
+
+<div class="node-tt" id="node-tt"></div>
+
+<script>
+// ════════════════════════════════════════════
+//  STARFIELD
+// ════════════════════════════════════════════
+(function(){
+  const c=document.getElementById('bg-canvas'),ctx=c.getContext('2d');
+  let stars=[];
+  function resize(){
+    c.width=innerWidth;c.height=innerHeight;
+    stars=Array.from({length:180},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.1+0.2,a:Math.random(),s:Math.random()*0.004+0.001}));
+  }
+  function draw(){
+    ctx.clearRect(0,0,c.width,c.height);
+    stars.forEach(s=>{s.a+=s.s;const al=(Math.sin(s.a)+1)/2*0.45+0.05;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fillStyle=`rgba(180,210,255,${al})`;ctx.fill();});
+    requestAnimationFrame(draw);
+  }
+  resize();window.addEventListener('resize',resize);draw();
+})();
+
+// ════════════════════════════════════════════
+//  STORAGE
+// ════════════════════════════════════════════
+const LS = {
+  getApiKey: ()=> localStorage.getItem('nx_apikey')||'',
+  setApiKey: k=> localStorage.setItem('nx_apikey',k),
+  getProjects: ()=> JSON.parse(localStorage.getItem('nx_projects')||'[]'),
+  setProjects: p=> localStorage.setItem('nx_projects',JSON.stringify(p)),
+  getProject: id=> LS.getProjects().find(p=>p.id===id),
+  saveProject: p=>{
+    const all=LS.getProjects();
+    const idx=all.findIndex(x=>x.id===p.id);
+    if(idx>=0) all[idx]=p; else all.unshift(p);
+    LS.setProjects(all);
+  },
+  deleteProject: id=> LS.setProjects(LS.getProjects().filter(p=>p.id!==id)),
+};
+
+function genId(){ return 'p_'+Date.now()+'_'+Math.random().toString(36).slice(2,7); }
+
+// ════════════════════════════════════════════
+//  API KEY
+// ════════════════════════════════════════════
+function updateApiStatus(){
+  const key=LS.getApiKey();
+  const dot=document.getElementById('api-dot');
+  const txt=document.getElementById('api-status-text');
+  if(key){
+    dot.className='api-status-dot ok';
+    txt.textContent='API Key 已连接';
+  }else{
+    dot.className='api-status-dot no';
+    txt.textContent='设置 API Key';
+  }
+}
+
+function openApiModal(){
+  document.getElementById('apikey-input').value=LS.getApiKey();
+  document.getElementById('modal-apikey').classList.add('open');
+}
+
+document.getElementById('btn-apikey-cancel').addEventListener('click',()=>{
+  document.getElementById('modal-apikey').classList.remove('open');
+});
+
+document.getElementById('btn-apikey-save').addEventListener('click',()=>{
+  const v=document.getElementById('apikey-input').value.trim();
+  if(!v) return;
+  LS.setApiKey(v);
+  document.getElementById('modal-apikey').classList.remove('open');
+  updateApiStatus();
+});
+
+// ════════════════════════════════════════════
+//  SCREEN NAV
+// ════════════════════════════════════════════
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('hidden',s.id!==id));
+  document.getElementById('scan-line').style.opacity=id==='screen-processing'?'1':'0';
+}
+
+function showHome(){
+  closeSidebar();
+  renderLibrary();
+  show('screen-home');
+}
+
+document.getElementById('btn-start').addEventListener('click',()=>show('screen-input'));
+document.getElementById('btn-back-input').addEventListener('click',()=>showHome());
+document.getElementById('btn-generate').addEventListener('click',startGen);
+document.getElementById('nl-input').addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.metaKey) startGen(); });
+document.querySelectorAll('.qp-chip').forEach(c=>c.addEventListener('click',()=>{ document.getElementById('nl-input').value=c.dataset.q; }));
+
+// ════════════════════════════════════════════
+//  PROJECT LIBRARY
+// ════════════════════════════════════════════
+function renderLibrary(){
+  const projects=LS.getProjects();
+  const grid=document.getElementById('project-grid');
+  document.getElementById('lib-count').textContent=projects.length+' 个项目';
+
+  if(!projects.length){
+    grid.innerHTML='<div class="empty-library">暂无项目<br><span style="font-size:11px;margin-top:6px;display:block">新建一个图谱开始探索</span></div>';
+    return;
+  }
+
+  grid.innerHTML=projects.map(p=>{
+    const date=new Date(p.updatedAt).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'});
+    const exp=p.state.exploredIds.length;
+    const total=p.state.visibleIds.length;
+    return `
+      <div class="project-card" onclick="openProject('${p.id}')">
+        <button class="pc-delete" onclick="event.stopPropagation();deleteProject('${p.id}')">✕</button>
+        <div class="pc-title">${escHtml(p.title)}</div>
+        <div class="pc-meta">
+          <span class="pc-badge">${p.nodes.filter(n=>n.type==='person').length}人 · ${p.nodes.filter(n=>n.type==='company').length}司</span>
+          <span class="pc-date">${date}</span>
+        </div>
+        <div class="pc-stats">
+          <span class="pc-stat">已探索 <span>${exp}</span></span>
+          <span class="pc-stat">待探索 <span>${total-exp}</span></span>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function deleteProject(id){
+  LS.deleteProject(id);
+  renderLibrary();
+}
+
+function escHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// ════════════════════════════════════════════
+//  GENERATION
+// ════════════════════════════════════════════
+let currentProjectId=null;
+
+async function startGen(){
+  const query=document.getElementById('nl-input').value.trim();
+  if(!query) return;
+
+  const apiKey=LS.getApiKey();
+  if(!apiKey){ openApiModal(); return; }
+
+  show('screen-processing');
+  document.getElementById('proc-error').style.display='none';
+
+  const logLines=[
+    '> 连接 Claude API…',
+    `> 解析输入："${query.slice(0,30)}${query.length>30?'…':''}"`,
+    '> 提取关键实体和关系…',
+    '> 搜索公开关系数据…',
+    '> 构建图谱结构…',
+    '> 渲染节点与连接线…',
+  ];
+
+  const statusSeq=['正在连接…','解析查询…','提取实体…','构建关系…','生成图谱…','渲染中…'];
+
+  const logEl=document.getElementById('proc-log');
+  const kwsEl=document.getElementById('proc-kws');
+  const statusEl=document.getElementById('proc-status');
+
+  logEl.innerHTML=logLines.map(l=>`<div class="proc-line">${l}</div>`).join('');
+  kwsEl.innerHTML='';
+
+  // Animate logs during API call
+  let step=0;
+  const lines=logEl.querySelectorAll('.proc-line');
+  const anim=setInterval(()=>{
+    if(step<statusSeq.length) statusEl.textContent=statusSeq[step];
+    if(step<lines.length) lines[step].classList.add('show');
+    step++;
+    if(step>=logLines.length) clearInterval(anim);
+  },600);
+
+  try{
+    const res=await fetch('http://localhost:3001/api/generate',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({query,apiKey}),
+    });
+
+    clearInterval(anim);
+    lines.forEach(l=>l.classList.add('show'));
+
+    if(!res.ok){
+      const err=await res.json();
+      showProcError(err.error||'请求失败，请重试');
+      return;
+    }
+
+    const graph=await res.json();
+
+    // Show keywords
+    const kws=(graph.title||query).split(/[\s,，、]+/).slice(0,6);
+    kwsEl.innerHTML=kws.map(k=>`<span class="proc-kw">${k}</span>`).join('');
+    setTimeout(()=>kwsEl.querySelectorAll('.proc-kw').forEach((el,i)=>setTimeout(()=>el.classList.add('show'),i*80)),100);
+
+    statusEl.textContent='图谱构建完成 ✓';
+
+    setTimeout(()=>{
+      const project={
+        id:genId(),
+        title:graph.title||query.slice(0,30),
+        query,
+        nodes:graph.nodes,
+        links:graph.links,
+        seeds:graph.seeds||[graph.nodes[0]?.id],
+        state:{
+          exploredIds:[],
+          visibleIds:[],
+        },
+        createdAt:Date.now(),
+        updatedAt:Date.now(),
+      };
+      LS.saveProject(project);
+      currentProjectId=project.id;
+      initGraph(project);
+    },700);
+
+  }catch(e){
+    clearInterval(anim);
+    if(e.message.includes('fetch')){
+      showProcError('无法连接到本地服务器。请先运行：npm install && npm start');
+    }else{
+      showProcError(e.message||'未知错误，请重试');
+    }
+  }
+}
+
+function showProcError(msg){
+  const el=document.getElementById('proc-error');
+  el.textContent=msg;
+  el.style.display='block';
+  document.getElementById('proc-status').textContent='出错了';
+  setTimeout(()=>show('screen-input'),4000);
+}
+
+function openProject(id){
+  const p=LS.getProject(id);
+  if(!p) return;
+  currentProjectId=id;
+  initGraph(p);
+}
+
+// ════════════════════════════════════════════
+//  GRAPH STATE
+// ════════════════════════════════════════════
+let G={ nodes:[], links:[], exploredIds:new Set(), visibleIds:new Set(), view:'all' };
+let simulation, mainG, dashAnim;
+
+function initGraph(project){
+  G.nodes=project.nodes;
+  G.links=project.links;
+  G.exploredIds=new Set(project.state.exploredIds);
+  G.visibleIds=new Set(project.state.visibleIds);
+  G.view='all';
+
+  // If fresh project, seed initial nodes
+  if(G.visibleIds.size===0){
+    const seeds=project.seeds||[project.nodes[0]?.id];
+    seeds.forEach(id=>{
+      if(getNode(id)){
+        G.exploredIds.add(id);
+        G.visibleIds.add(id);
+        connectedLinks(id).forEach(l=>{
+          const oid=l.source===id?l.target:l.source;
+          G.visibleIds.add(oid);
+        });
+      }
+    });
+  }
+
+  document.getElementById('graph-title').textContent=project.title||project.query.slice(0,30);
+  document.querySelectorAll('.view-btn').forEach(b=>b.classList.toggle('active',b.dataset.view==='all'));
+
+  show('screen-graph');
+  buildSVG();
+  updateStats();
+  persistState();
+}
+
+function getNode(id){ return G.nodes.find(n=>n.id===id); }
+
+function connectedLinks(id){
+  return G.links.filter(l=>l.source===id||l.target===id);
+}
+
+function exploreNode(id){
+  G.exploredIds.add(id);
+  connectedLinks(id).forEach(l=>{
+    const oid=l.source===id?l.target:l.source;
+    if(getNode(oid)) G.visibleIds.add(oid);
+  });
+  updateGraph(true);
+  if(document.getElementById('sidebar').classList.contains('open')) updateSidebar(id);
+  updateStats();
+  persistState();
+}
+
+function persistState(){
+  if(!currentProjectId) return;
+  const p=LS.getProject(currentProjectId);
+  if(!p) return;
+  p.state={exploredIds:[...G.exploredIds],visibleIds:[...G.visibleIds]};
+  p.updatedAt=Date.now();
+  LS.saveProject(p);
+  const ss=document.getElementById('save-status');
+  ss.classList.add('show');
+  setTimeout(()=>ss.classList.remove('show'),1800);
+}
+
+function getVisibleNodes(){
+  const all=G.nodes.filter(n=>G.visibleIds.has(n.id));
+  if(G.view==='person') return all.filter(n=>n.type==='person');
+  if(G.view==='company') return all.filter(n=>n.type==='company');
+  return all;
+}
+
+function getVisibleLinks(){
+  const ids=new Set(getVisibleNodes().map(n=>n.id));
+  return G.links.filter(l=>ids.has(l.source)&&ids.has(l.target));
+}
+
+// ════════════════════════════════════════════
+//  D3 GRAPH
+// ════════════════════════════════════════════
+const LC={ founder:'rgba(91,230,255,0.55)', employee:'rgba(91,230,255,0.22)', alumni:'rgba(255,200,100,0.28)', invest:'rgba(167,139,250,0.5)', personal:'rgba(100,220,150,0.38)', collab:'rgba(255,150,100,0.35)' };
+const LD={ founder:'none', employee:'4,3', alumni:'6,4', invest:'none', personal:'3,3', collab:'5,3' };
+
+function buildSVG(){
+  const svg=d3.select('#graph-svg');
+  svg.selectAll('*').remove();
+  if(simulation) simulation.stop();
+
+  const defs=svg.append('defs');
+  addFilter(defs,'glow',4);
+  addFilter(defs,'glow2',9);
+
+  svg.call(d3.zoom().scaleExtent([0.1,5]).on('zoom',e=>mainG.attr('transform',e.transform)));
+  svg.on('click',()=>closeSidebar());
+  mainG=svg.append('g');
+  updateGraph(false);
+}
+
+function addFilter(defs,id,std){
+  const f=defs.append('filter').attr('id',id).attr('x','-60%').attr('y','-60%').attr('width','220%').attr('height','220%');
+  f.append('feGaussianBlur').attr('stdDeviation',std).attr('result','b');
+  const m=f.append('feMerge');
+  m.append('feMergeNode').attr('in','b');
+  m.append('feMergeNode').attr('in','SourceGraphic');
+}
+
+function updateGraph(animate){
+  if(!mainG) return;
+  const nodes=getVisibleNodes().map(n=>({...n,explored:G.exploredIds.has(n.id)}));
+  const links=getVisibleLinks().map(l=>({...l}));
+
+  const prev={};
+  if(simulation){ simulation.nodes().forEach(n=>{prev[n.id]={x:n.x,y:n.y};}); simulation.stop(); }
+  nodes.forEach(n=>{ if(prev[n.id]){n.x=prev[n.id].x;n.y=prev[n.id].y;} });
+
+  const W=innerWidth,H=innerHeight;
+
+  // Links
+  const lSel=mainG.selectAll('.lk').data(links,d=>d.source+'_'+d.target);
+  lSel.exit().remove();
+  const lMerge=lSel.enter().append('line').attr('class','lk').merge(lSel)
+    .attr('stroke',d=>LC[d.type]||'rgba(255,255,255,0.12)')
+    .attr('stroke-width',1.4)
+    .attr('stroke-dasharray',d=>LD[d.type]||'none')
+    .attr('stroke-linecap','round');
+
+  // Link labels
+  const llSel=mainG.selectAll('.ll').data(links,d=>d.source+'_'+d.target);
+  llSel.exit().remove();
+  const llMerge=llSel.enter().append('text').attr('class','ll').merge(llSel)
+    .text(d=>d.label).attr('text-anchor','middle').attr('font-size','10')
+    .attr('fill','rgba(224,240,255,0.2)').style('pointer-events','none');
+
+  // Node groups
+  const nSel=mainG.selectAll('.ng').data(nodes,d=>d.id);
+  nSel.exit().remove();
+  const nEnter=nSel.enter().append('g').attr('class','ng').style('cursor','pointer');
+  nEnter.append('circle').attr('class','or');
+  nEnter.append('circle').attr('class','mc');
+  nEnter.append('circle').attr('class','ic');
+
+  const nMerge=nEnter.merge(nSel);
+
+  nMerge.select('.or')
+    .attr('r',d=>d.size+8).attr('fill','none')
+    .attr('stroke',d=>d.explored?(d.type==='person'?'#5be6ff':'#a78bfa'):'rgba(160,180,210,0.15)')
+    .attr('stroke-width',0.5).attr('stroke-opacity',d=>d.explored?0.18:0.06);
+
+  nMerge.select('.mc')
+    .attr('r',d=>d.size)
+    .attr('fill',d=>d.explored?`rgba(${d.type==='person'?'91,230,255':'167,139,250'},0.09)`:'rgba(140,160,190,0.04)')
+    .attr('stroke',d=>d.explored?(d.type==='person'?'#5be6ff':'#a78bfa'):'rgba(160,180,210,0.28)')
+    .attr('stroke-width',d=>d.explored?1.4:0.8)
+    .attr('stroke-dasharray',d=>d.explored?'none':'3,3')
+    .attr('filter',d=>d.explored?'url(#glow)':'none');
+
+  nMerge.select('.ic')
+    .attr('r',d=>Math.max(2,d.size*0.22))
+    .attr('fill',d=>d.explored?(d.type==='person'?'#5be6ff':'#a78bfa'):'rgba(160,180,210,0.3)')
+    .attr('fill-opacity',d=>d.explored?0.8:0.4);
+
+  // Node labels
+  const lbSel=mainG.selectAll('.nl').data(nodes,d=>d.id);
+  lbSel.exit().remove();
+  const lbMerge=lbSel.enter().append('text').attr('class','nl').merge(lbSel)
+    .text(d=>d.explored?d.label:'?')
+    .attr('text-anchor','middle')
+    .attr('font-size',d=>d.size>18?13:11)
+    .attr('fill',d=>d.explored?(d.type==='person'?'#5be6ff':'#a78bfa'):'rgba(160,180,210,0.35)')
+    .attr('fill-opacity',d=>d.explored?0.85:0.5)
+    .attr('font-weight','500')
+    .attr('filter',d=>d.explored?'url(#glow)':'none')
+    .style('pointer-events','none');
+
+  const tt=document.getElementById('node-tt');
+
+  nMerge
+    .on('click',(event,d)=>{ event.stopPropagation(); d.explored?openSidebar(d.id):exploreNode(d.id); })
+    .on('mouseover',(event,d)=>{
+      tt.innerHTML=d.explored?`<strong>${d.label}</strong>${d.role||''}`:`<strong>未知节点</strong>点击探索`;
+      tt.classList.add('show');
+      d3.select(event.currentTarget).select('.mc').transition().duration(160).attr('r',d.size*1.18).attr('filter','url(#glow2)');
+    })
+    .on('mousemove',event=>{
+      tt.style.left=Math.min(event.clientX+14,innerWidth-180)+'px';
+      tt.style.top=(event.clientY-36)+'px';
+    })
+    .on('mouseout',(event,d)=>{
+      tt.classList.remove('show');
+      d3.select(event.currentTarget).select('.mc').transition().duration(240).attr('r',d.size).attr('filter',d.explored?'url(#glow)':'none');
+    })
+    .call(d3.drag()
+      .on('start',(e,d)=>{ if(!e.active)simulation?.alphaTarget(0.3).restart();d.fx=d.x;d.fy=d.y; })
+      .on('drag',(e,d)=>{ d.fx=e.x;d.fy=e.y; })
+      .on('end',(e,d)=>{ if(!e.active)simulation?.alphaTarget(0);d.fx=null;d.fy=null; })
+    );
+
+  simulation=d3.forceSimulation(nodes)
+    .force('link',d3.forceLink(links).id(d=>d.id).distance(120).strength(0.5))
+    .force('charge',d3.forceManyBody().strength(-340))
+    .force('center',d3.forceCenter(W/2,H/2))
+    .force('collision',d3.forceCollide(d=>d.size+14))
+    .alphaTarget(animate?0.3:0)
+    .on('tick',()=>{
+      lMerge.attr('x1',d=>d.source.x).attr('y1',d=>d.source.y).attr('x2',d=>d.target.x).attr('y2',d=>d.target.y);
+      llMerge.attr('x',d=>(d.source.x+d.target.x)/2).attr('y',d=>(d.source.y+d.target.y)/2);
+      nMerge.attr('transform',d=>`translate(${d.x},${d.y})`);
+      lbMerge.attr('x',d=>d.x).attr('y',d=>d.y+d.size+15);
+    });
+
+  if(animate) setTimeout(()=>simulation.alphaTarget(0),900);
+  startDashAnim(lMerge);
+}
+
+function startDashAnim(lMerge){
+  if(dashAnim) cancelAnimationFrame(dashAnim);
+  let off=0;
+  (function step(){ off=(off+0.4)%20; lMerge.each(function(d){ if(LD[d.type]!=='none') d3.select(this).attr('stroke-dashoffset',-off); }); dashAnim=requestAnimationFrame(step); })();
+}
+
+// ════════════════════════════════════════════
+//  SIDEBAR
+// ════════════════════════════════════════════
+function openSidebar(id){
+  const n=getNode(id);
+  if(!n) return;
+  const si=document.getElementById('sb-icon');
+  si.className=`sb-icon ${n.type}`;
+  document.getElementById('sb-icon-char').textContent=n.label[0];
+  document.getElementById('sb-name').textContent=n.label;
+  const badge=document.getElementById('sb-badge');
+  badge.textContent=n.type==='person'?'人物':'公司';
+  badge.className=`sb-badge ${n.type}`;
+  document.getElementById('sb-role').textContent=n.role||'';
+  document.getElementById('sb-desc').textContent=n.desc||'';
+  document.getElementById('sb-tags').innerHTML=(n.tags||[]).map(t=>`<span class="sb-tag">${t}</span>`).join('');
+  updateSidebar(id);
+  document.getElementById('sidebar').classList.add('open');
+}
+
+function updateSidebar(nodeId){
+  const rels=connectedLinks(nodeId);
+  document.getElementById('sb-rels').innerHTML=rels.map(l=>{
+    const oid=l.source===nodeId?l.target:l.source;
+    const o=getNode(oid);
+    if(!o) return '';
+    const exp=G.exploredIds.has(oid);
+    return `<div class="rel-item" onclick="handleRelClick('${oid}')">
+      <div class="rel-dot ${exp?o.type:'dim'}"></div>
+      <div class="rel-info">
+        <div class="rel-name">${exp?o.label:'未知节点'}</div>
+        <div class="rel-label">${l.label} · ${o.type==='person'?'人物':'公司'}</div>
+      </div>
+      ${exp?`<span class="already-badge">已探索</span>`:`<button class="btn-light" onclick="event.stopPropagation();exploreNode('${oid}')">点亮</button>`}
+    </div>`;
+  }).join('');
+
+  const unexplored=rels.filter(l=>{ const oid=l.source===nodeId?l.target:l.source; return !G.exploredIds.has(oid); });
+  const btn=document.getElementById('btn-expand-all');
+  btn.textContent=unexplored.length>0?`展开全部关联 (${unexplored.length}) →`:'所有关联已探索 ✓';
+  btn.onclick=()=>{ unexplored.forEach(l=>{ const oid=l.source===nodeId?l.target:l.source; exploreNode(oid); }); };
+}
+
+function handleRelClick(id){ G.exploredIds.has(id)?openSidebar(id):exploreNode(id); }
+
+function closeSidebar(){ document.getElementById('sidebar').classList.remove('open'); }
+
+// ════════════════════════════════════════════
+//  VIEW & STATS
+// ════════════════════════════════════════════
+document.querySelectorAll('.view-btn').forEach(btn=>btn.addEventListener('click',()=>{
+  document.querySelectorAll('.view-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  G.view=btn.dataset.view;
+  updateGraph(true);
+  updateStats();
+}));
+
+function updateStats(){
+  const vis=[...G.visibleIds];
+  const ppl=vis.filter(id=>{ const n=getNode(id); return n&&n.type==='person'; });
+  const cos=vis.filter(id=>{ const n=getNode(id); return n&&n.type==='company'; });
+  const unex=vis.filter(id=>!G.exploredIds.has(id));
+  document.getElementById('cnt-p').textContent=ppl.length+' 人物';
+  document.getElementById('cnt-c').textContent=cos.length+' 公司';
+  document.getElementById('cnt-u').textContent=unex.length+' 待探索';
+}
+
+// ════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════
+window.exploreNode=exploreNode;
+window.handleRelClick=handleRelClick;
+window.openApiModal=openApiModal;
+window.showHome=showHome;
+
+updateApiStatus();
+renderLibrary();
+show('screen-home');
+</script>
+</body>
+</html>
